@@ -4,7 +4,7 @@ import { h, icon, toast } from "./ui.js";
 import { STATUS, STATUS_LABEL, EST_OPTIONS, DEFAULT_EST, fmtShort, fmtHM, fmtClock, todayKey, diffDays } from "./model.js";
 import { ensureAudio, scheduleAlarm, cancelAlarm, askNotify, unlockAudio } from "./alarm.js";
 import { store, byId, deadline, minutesTodo, toggleTodo, startTimer, stopTimer, pauseTimer, resumeTimer, elapsedMs, remainingMs, countdownEnd, patch, removeItem, vName } from "./state.js";
-import { openDoneTime, openDueEdit, openTodoEdit } from "./timeentry.js";
+import { openDoneTime, openDueEdit, openTodoEdit, deleteTodoUI } from "./timeentry.js";
 import { openVorhaben, persistUi } from "./nav.js";
 import { onlyHeadings } from "./editor.js";
 
@@ -68,18 +68,25 @@ export function startTimerUI({ vorhabenId, todoId = null, dur = null }) {
     toast("Stoppuhr läuft");
   }
 }
+// „Stopp“: Zeit buchen und – läuft der Timer an einem To-Do – die Aufgabe als erledigt abhaken.
+// (Wer eine Aufgabe nur unterbrechen will: Pause und einfach die nächste starten.)
 export function stopTimerUI() {
   cancelAlarm();
+  const todoId = (store.state.running || {}).todoId;
   const r = stopTimer();
-  if (r && r.entry) toast("Gestoppt – " + fmtHM(r.min) + " h gebucht");
-  else toast("Gestoppt");
+  const booked = r && r.entry ? fmtHM(r.min) + " h gebucht" : "";
+  const t = todoId ? byId("todos", todoId) : null;
+  if (t && !t.done) {
+    toggleTodo(t.id, true);
+    toast("Erledigt" + (booked ? " – " + booked : ""), { label: "Rückgängig", onClick: () => { toggleTodo(t.id, false); toast("Aufgabe wieder offen"); } });
+  } else toast(booked ? "Gestoppt – " + booked : "Gestoppt");
 }
 
 export function timerButton({ todoId = null, vorhabenId, dur = null, big = false, label }) {
   const on = isRunning(todoId, vorhabenId);
   return h("button", {
     class: "play" + (on ? " on" : "") + (big ? " big" : ""),
-    title: on ? "Timer stoppen" : dur ? "Countdown starten (" + Math.round(dur / 60) + " Min)" : "Stoppuhr starten",
+    title: on ? (todoId ? "Stoppen: Zeit buchen und Aufgabe abhaken" : "Timer stoppen und Zeit buchen") : dur ? "Countdown starten (" + Math.round(dur / 60) + " Min)" : "Stoppuhr starten",
     "aria-label": on ? "Timer stoppen" : "Timer starten",
     onclick: (e) => {
       e.stopPropagation();
@@ -131,7 +138,7 @@ export function estSelect(value, onchange, attrs) {
 // Abhaken: läuft (oder pausiert) der Timer daran, wird er gestoppt und gebucht;
 // sonst fragt ein kurzes Feld nach der (zusätzlichen) Dauer.
 export function completeTodo(t) {
-  if (isRunning(t.id)) { stopTimerUI(); toggleTodo(t.id, true); return; }
+  if (isRunning(t.id)) { stopTimerUI(); return; }
   openDoneTime(t);
 }
 
@@ -165,7 +172,7 @@ export function todoRow(t, { showVorhaben = false, editable = false } = {}) {
       "noch " + fmtClock(Math.ceil(((t.est || DEFAULT_EST) * 60000 - progress) / 1000))) : null,
     estSelect(t.est, (m) => patch("todos", t.id, { est: m })),
     !t.done && v ? timerButton({ todoId: t.id, vorhabenId: t.vorhabenId, dur: (t.est || DEFAULT_EST) * 60 }) : null,
-    editable ? h("button", { class: "icon-btn ghost", title: "To-Do löschen", "aria-label": "To-Do löschen", onclick: () => removeItem("todos", t.id) }, icon("trash")) : null);
+    h("button", { class: "icon-btn ghost todo-del", title: "Aufgabe löschen", "aria-label": "Aufgabe löschen", onclick: (e) => { e.stopPropagation(); deleteTodoUI(t); } }, icon("trash")));
 }
 
 export function vorhabenLink(v) {

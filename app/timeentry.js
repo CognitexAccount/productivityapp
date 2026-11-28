@@ -1,9 +1,9 @@
 // Zeit erfassen ohne Timer: „Zeit nachtragen“ (von überall) und die Frage nach
 // der Dauer beim Abhaken eines To-Dos, das nicht über den Timer lief.
 
-import { h, modal, toast, confirmDialog, isMobile } from "./ui.js";
+import { h, modal, toast, isMobile } from "./ui.js";
 import { todayKey, fmtHM, fmtShort, addDays, parseKey, DEFAULT_EST, EST_OPTIONS } from "./model.js";
-import { store, live, byId, patch, removeItem, addEntry, sortTodos, toggleTodo, minutesTodo, assignableProjects, vName, notify, stopTimer } from "./state.js";
+import { store, live, byId, patch, upsert, removeItem, addEntry, sortTodos, toggleTodo, minutesTodo, assignableProjects, vName, notify, stopTimer } from "./state.js";
 import { cancelAlarm } from "./alarm.js";
 import { ui } from "./nav.js";
 
@@ -144,15 +144,7 @@ export function openTodoEdit(t) {
     close();
     toast("Aufgabe gespeichert");
   };
-  const del = async (close) => {
-    close();
-    const ok = await confirmDialog("Aufgabe „" + (t.title || "").slice(0, 80) + "“ löschen?" + (booked >= 1 ? " Die erfasste Zeit (" + fmtHM(booked) + " h) bleibt beim Projekt erhalten." : ""), { ok: "Löschen", danger: true });
-    if (!ok) return;
-    const r = store.state.running;
-    if (r && r.start && r.todoId === t.id) { cancelAlarm(); stopTimer(); }
-    removeItem("todos", t.id);
-    toast("Aufgabe gelöscht");
-  };
+  const del = (close) => { close(); deleteTodoUI(t); };
   let close;
   title.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); save(close); } });
   close = modal({
@@ -170,4 +162,18 @@ export function openTodoEdit(t) {
       { label: "Speichern", primary: true, onClick: save },
     ],
   });
+}
+
+// Aufgabe löschen – sofort, mit „Rückgängig“. Erfasste Zeit bleibt beim Projekt;
+// läuft der Timer daran, wird er vorher gestoppt (Zeit gebucht).
+export function deleteTodoUI(t) {
+  const cur = byId("todos", t.id);
+  if (!cur) return;
+  const r = store.state.running;
+  if (r && r.start && r.todoId === t.id) { cancelAlarm(); stopTimer(); }
+  const { u, fu, ...copy } = byId("todos", t.id) || cur;
+  removeItem("todos", t.id);
+  const booked = minutesTodo(t.id);
+  toast("Aufgabe gelöscht" + (booked >= 1 ? " – erfasste " + fmtHM(booked) + " h bleiben beim Projekt" : ""),
+    { label: "Rückgängig", onClick: () => { upsert("todos", copy); toast("Aufgabe wiederhergestellt"); } });
 }

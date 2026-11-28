@@ -486,6 +486,8 @@ tr.is-done td { opacity: .62; }
   padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 300; opacity: 0; transition: .2s; pointer-events: none; max-width: 90vw; text-align: center;
 }
 #toast.show { opacity: 1; transform: translateX(-50%); }
+#toast.has-action { pointer-events: auto; display: flex; align-items: center; gap: 14px; text-align: left; }
+.toast-btn { background: none; border: 0; color: var(--accent-soft, #9cc0ff); font: inherit; font-weight: 700; cursor: pointer; padding: 2px 0; white-space: nowrap; }
 
 /* ── Mobil ── */
 @media (max-width: 1100px) { .erfolg-grid { grid-template-columns: 1fr; } }
@@ -647,3 +649,11 @@ details.hints li.hint-head:first-child { margin-top: 2px; }
 .todo-edit-title { resize: vertical; min-height: 52px; }
 .modal-foot .btn.danger:first-child { margin-right: auto; background: none; color: var(--danger); border-color: var(--line); }
 .form-grid .f textarea.txt { color: var(--ink); font-weight: 400; font-size: 15px; }
+.todo-del { opacity: .5; }
+.todo-del:hover { opacity: 1; color: var(--danger); }
+@media (max-width: 760px) {
+  /* Mobil: Titel über die ganze Breite, Datum/Zeit/Start/Löschen darunter rechtsbündig */
+  .todo { flex-wrap: wrap; row-gap: 4px; }
+  .todo-main { flex: 1 1 calc(100% - 44px); }
+  .todo-main + * { margin-left: auto; }
+}

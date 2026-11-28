@@ -62,13 +62,18 @@ export function icon(name, cls) {
   return s;
 }
 
-export function toast(msg) {
+// action = { label, onClick } → Knopf im Hinweis (z. B. „Rückgängig“), bleibt dann länger stehen
+export function toast(msg, action) {
   let t = document.getElementById("toast");
   if (!t) { t = h("div", { id: "toast", role: "status" }); document.body.append(t); }
-  t.textContent = msg;
+  t.replaceChildren(h("span", null, msg));
+  t.classList.toggle("has-action", !!action);
+  if (action) {
+    t.append(h("button", { class: "toast-btn", onclick: () => { t.classList.remove("show", "has-action"); clearTimeout(t._h); action.onClick(); } }, action.label));
+  }
   t.classList.add("show");
   clearTimeout(t._h);
-  t._h = setTimeout(() => t.classList.remove("show"), 2800);
+  t._h = setTimeout(() => t.classList.remove("show", "has-action"), action ? 7000 : 2800);
 }
 
 export function modal({ title, body, actions = [], wide = false, onClose }) {

@@ -661,3 +661,18 @@ details.hints li.hint-head:first-child { margin-top: 2px; }
 .alarm-badge .ic { width: 15px; height: 15px; }
 .alarm-badge.ok { color: var(--good); border-color: color-mix(in srgb, var(--good) 40%, var(--line)); }
 .alarm-badge.warn { color: var(--warn); border-color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, var(--card)); }
+
+/* ── Sortieren per Ziehen ── */
+.drag-handle { flex: none; display: inline-grid; place-items: center; width: 22px; height: 32px; margin-right: -4px; border: 0; background: none; color: var(--muted); opacity: .45; cursor: grab; touch-action: none; border-radius: 6px; padding: 0; }
+.drag-handle .ic { width: 16px; height: 16px; }
+.drag-handle .ic circle { fill: currentColor; stroke: none; }
+.todo:hover .drag-handle, .drag-handle:focus-visible { opacity: 1; }
+.drag-handle:focus-visible { outline: 2px solid var(--accent); }
+.todo.dragging { background: var(--card); box-shadow: 0 10px 28px rgba(0,0,0,.18); border-radius: 10px; opacity: .97; }
+.todo.dragging .drag-handle { cursor: grabbing; opacity: 1; }
+.todo-placeholder { border: 2px dashed color-mix(in srgb, var(--accent) 45%, var(--line)); border-radius: 10px; background: var(--accent-soft); margin: 2px 0; box-sizing: border-box; }
+body.todo-dragging, body.todo-dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+@media (max-width: 760px) {
+  .drag-handle { opacity: .6; width: 26px; height: 40px; }
+  .todo .drag-handle + .chk + .todo-main { flex-basis: calc(100% - 74px); }
+}

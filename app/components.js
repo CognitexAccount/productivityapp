@@ -3,7 +3,7 @@
 import { h, icon, toast } from "./ui.js";
 import { STATUS, STATUS_LABEL, EST_OPTIONS, DEFAULT_EST, fmtShort, fmtHM, fmtClock, todayKey, diffDays } from "./model.js";
 import { ensureAudio, scheduleAlarm, cancelAlarm, askNotify, unlockAudio, notifyState } from "./alarm.js";
-import { store, byId, deadline, minutesTodo, toggleTodo, startTimer, stopTimer, pauseTimer, resumeTimer, elapsedMs, remainingMs, countdownEnd, patch, removeItem, vName } from "./state.js";
+import { store, byId, minutesTodo, toggleTodo, startTimer, stopTimer, pauseTimer, resumeTimer, elapsedMs, remainingMs, countdownEnd, patch, removeItem, vName } from "./state.js";
 import { openDoneTime, openDueEdit, openTodoEdit, deleteTodoUI } from "./timeentry.js";
 import { openVorhaben, persistUi } from "./nav.js";
 import { onlyHeadings } from "./editor.js";
@@ -24,13 +24,6 @@ export function statusSelect(v, cls) {
     class: "status-sel " + statusClass(v.status) + (cls ? " " + cls : ""), "aria-label": "Status",
     value: v.status, onclick: (e) => e.stopPropagation(), onchange: (e) => changeStatus(v.id, e.target.value),
   }, STATUS.map((s) => h("option", { value: s }, STATUS_LABEL[s] || s)));
-}
-
-export function deadlineBadge(v) {
-  const d = deadline(v);
-  if (!d) return null;
-  if (d.kind === "over") return h("span", { class: "badge danger", title: "Laufzeit bis " + fmtShort(v.end) + " überschritten" }, icon("warn"), "Frist +" + d.days + " T");
-  return h("span", { class: "badge warn", title: "Laufzeit endet bald" }, d.days === 0 ? "endet heute" : "endet in " + d.days + " T");
 }
 
 // Vorschau eines Rich-Text-Feldes als Klartext
@@ -144,7 +137,7 @@ export function completeTodo(t) {
   openDoneTime(t);
 }
 
-export function todoRow(t, { showVorhaben = false, editable = false } = {}) {
+export function todoRow(t, { showVorhaben = false, editable = false, sortable = false } = {}) {
   const v = byId("vorhaben", t.vorhabenId);
   const progress = !t.done && !isRunning(t.id) ? t.progressMs || 0 : 0;
   const min = minutesTodo(t.id);
@@ -157,7 +150,8 @@ export function todoRow(t, { showVorhaben = false, editable = false } = {}) {
     : h("div", { class: "todo-title editable", role: "button", tabindex: "0", title: "Aufgabe bearbeiten oder löschen",
         onclick: () => openTodoEdit(t), onkeydown: (e) => { if (e.key === "Enter") openTodoEdit(t); } },
         t.title, h("span", { class: "todo-edit-ic" }, icon("edit")));
-  return h("div", { class: "todo" + (t.done ? " done" : "") + (isRunning(t.id) ? " running" : "") },
+  return h("div", { class: "todo" + (t.done ? " done" : "") + (isRunning(t.id) ? " running" : ""), "data-id": t.id },
+    sortable ? h("button", { type: "button", class: "drag-handle", title: "Ziehen zum Sortieren (oder Pfeiltasten)", "aria-label": "Verschieben: " + t.title, "data-focus-key": "drag-" + t.id }, icon("grip")) : null,
     h("label", { class: "chk" },
       h("input", { type: "checkbox", checked: !!t.done, "aria-label": "Erledigt", onchange: (e) => (e.target.checked ? completeTodo(t) : toggleTodo(t.id, false)) }),
       h("span")),

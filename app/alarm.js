@@ -25,7 +25,7 @@ export function ensureAudio() {
 /* Zweiter Weg für den Ton: ein echtes <audio>-Element mit erzeugtem WAV-Signal.
    Wird bei sichtbarer Seite genutzt, weil iOS Web-Audio bei eingeschaltetem
    Stummschalter verstummen lässt, normale Audio-Wiedergabe aber nicht. */
-let audioEl = null, audioStop = null;
+let audioEl = null, audioStop = null, ringing = false;
 function beepWav() {
   const rate = 22050, secs = 1.6, n = Math.floor(rate * secs);
   const buf = new ArrayBuffer(44 + n * 2), d = new DataView(buf);
@@ -50,17 +50,20 @@ function getAudioEl() {
 }
 // Im Klick auf „Start“ aufrufen: gibt die Wiedergabe für später frei (Autoplay-Regeln)
 export function unlockAudio() {
+  if (ringing) return; // klingelt gerade: nicht stummschalten
   try {
     const a = getAudioEl();
     a.muted = true;
     const p = a.play();
-    if (p && p.then) p.then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; });
+    // (nur anhalten, wenn inzwischen nicht der echte Alarm gestartet wurde)
+    if (p && p.then) p.then(() => { if (!ringing) { a.pause(); a.currentTime = 0; } a.muted = false; }).catch(() => { a.muted = false; });
   } catch (e) { /* egal */ }
 }
 // Jetzt klingeln (bei sichtbarer Seite): <audio>-Schleife für ALARM_SEC Sekunden
 export function ringNow() {
   try {
     const a = getAudioEl();
+    ringing = true;
     a.muted = false; a.currentTime = 0;
     const p = a.play();
     stopKeepAlive();
@@ -100,6 +103,7 @@ function stopKeepAlive() {
 }
 
 export function cancelAlarm() {
+  ringing = false;
   clearTimeout(audioStop);
   stopKeepAlive();
   try { if (audioEl) { audioEl.pause(); audioEl.currentTime = 0; } } catch (e) { /* egal */ }

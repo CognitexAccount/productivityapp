@@ -4,11 +4,12 @@ import { h, icon, toast, confirmDialog } from "../ui.js";
 import { FIELDS, DEFAULT_EST, todayKey, weekStartKey, addDays, fmtDate, fmtHM, fmtH, diffDays } from "../model.js";
 import { byId, live, areas, patch, removeItem, todosOf, minutesOf, addTodo, addEntry, sortTodos, vName } from "../state.js";
 import { ui, go, rerender } from "../nav.js";
-import { statusSelect, deadlineBadge, todoRow, timerButton, section, changeStatus, estSelect } from "../components.js";
+import { statusSelect, todoRow, timerButton, section, changeStatus, estSelect } from "../components.js";
 import { fieldEditor, titleEditor } from "../fields.js";
 import { autoText } from "../editor.js";
 import { downloadPdf, sendToDrive, preloadDrive } from "../export.js";
 import { openTimeEntry } from "../timeentry.js";
+import { makeSortable } from "../sortable.js";
 
 function parseDur(s) {
   s = String(s || "").trim().replace(",", ".");
@@ -35,7 +36,7 @@ function todosBlock(v) {
   inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } });
   const doneOpen = !!ui.collapsed["done-" + v.id];
   return h("div", { class: "todos" },
-    open.map((t) => todoRow(t, { editable: true })),
+    makeSortable(h("div", { class: "todo-list" }, open.map((t) => todoRow(t, { editable: true, sortable: open.length > 1 })))),
     h("div", { class: "todo-add" }, inp, estSel, due, h("button", { class: "btn small", onclick: add }, icon("plus"), "Hinzufügen")),
     done.length ? h("div", null,
       h("button", { class: "link-btn small", onclick: () => { ui.collapsed["done-" + v.id] = !doneOpen; rerender(); } },
@@ -117,7 +118,7 @@ export function docView(vid) {
       h("button", { class: "btn small", title: "Zeit nachtragen", onclick: () => openTimeEntry(v.id) }, icon("clock"), h("span", { class: "hide-sm" }, "Zeit nachtragen")),
       timerButton({ vorhabenId: v.id, label: "Stoppuhr" })),
     h("div", { class: "doc-head card-like" },
-      h("div", { class: "doc-meta" }, areaSel, statusSelect(v), deadlineBadge(v)),
+      h("div", { class: "doc-meta" }, areaSel, statusSelect(v)),
       h("label", { class: "lbl" }, "Projektname"),
       autoText({ value: v.name || "", cls: "title-edit big name-edit", onChange: (val) => patch("vorhaben", v.id, { name: val }, { silent: true }) }),
       h("label", { class: "lbl" }, "Hypothese"),

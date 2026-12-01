@@ -1,13 +1,13 @@
 // Wochenreview: Zeit pro Vorhaben (Soll/Ist), überfällige To-Dos, Vorhaben ohne
-// Aktivität, Fristwächter und neue Ideen im Park.
+// Aktivität und neue Ideen im Park.
 
 import { h, icon } from "../ui.js";
 import { todayKey, weekStartKey, addDays, fmtShort, fmtDate, fmtHM, fmtH, isoWeek, dateKey } from "../model.js";
-import { live, byId, isActive, minutesOf, minutesRange, deadline, lastActivity, sortTodos, removeItem } from "../state.js";
+import { live, byId, isActive, minutesOf, minutesRange, lastActivity, sortTodos, removeItem } from "../state.js";
 import { downloadCsv } from "../export.js";
 import { openTimeEntry } from "../timeentry.js";
 import { ui, rerender } from "../nav.js";
-import { todoRow, vorhabenLink, section, deadlineBadge } from "../components.js";
+import { todoRow, vorhabenLink, section } from "../components.js";
 
 const inArea = (v) => v && (ui.area === "all" || v.areaId === ui.area);
 
@@ -29,7 +29,6 @@ export function reviewView() {
   const doneWeek = todos.filter((t) => t.done && t.doneAt >= fromMs && t.doneAt <= toMs);
   const idle = vs.filter((v) => isActive(v) && Date.now() - lastActivity(v.id) > 14 * 864e5);
   const ideas = vs.filter((v) => v.status === "Idee" && v.created >= fromMs && v.created <= toMs);
-  const watch = vs.filter((v) => deadline(v));
 
   // Zeit pro Tag (Mo–So) und alle Einträge der Woche – wie im alten Zeittracker
   const WD = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
@@ -76,9 +75,6 @@ export function reviewView() {
             h("button", { class: "icon-btn ghost tiny", title: "Eintrag löschen", "aria-label": "Eintrag löschen", onclick: () => removeItem("timeEntries", e.id) }, icon("trash")));
         }))
       : h("p", { class: "muted small" }, "Keine Einträge in dieser Woche."), { ui, count: entries.length || null }),
-    section("r-watch", "Fristwächter", watch.length
-      ? watch.map((v) => h("div", { class: "line-item" }, vorhabenLink(v), deadlineBadge(v), h("span", { class: "muted small" }, "bis " + fmtShort(v.end))))
-      : h("p", { class: "muted small" }, "Alle Laufzeiten im Plan."), { ui, count: watch.length || null }),
     section("r-over", "Überfällige To-Dos", overdue.length ? overdue.map((t) => todoRow(t, { showVorhaben: true })) : h("p", { class: "muted small" }, "Keine. 👍"), { ui, count: overdue.length || null }),
     section("r-idle", "Aktive Vorhaben ohne Aktivität (14 Tage)", idle.length
       ? idle.map((v) => h("div", { class: "line-item" }, vorhabenLink(v), h("span", { class: "muted small" }, "zuletzt " + fmtShort(dateKey(new Date(lastActivity(v.id)))))))

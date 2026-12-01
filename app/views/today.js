@@ -6,6 +6,7 @@ import { store, live, byId, isActive, sortTodos, addTodo, minutesRange, runningM
 import { ui } from "../nav.js";
 import { todoRow, timerButton, section, estSelect, pauseButton, runClock, runPct } from "../components.js";
 import { openTimeEntry } from "../timeentry.js";
+import { makeSortable } from "../sortable.js";
 
 const inArea = (v) => v && (v.system || ui.area === "all" || v.areaId === ui.area);
 
@@ -65,7 +66,11 @@ export function todayView() {
         h("div", { class: "muted small right" }, "Gesamt heute: " + fmtHM(total) + " h"))
     : h("p", { class: "muted small" }, "Heute noch keine Zeit erfasst.");
 
-  const list = (items) => items.length ? items.map((t) => todoRow(t, { showVorhaben: true })) : h("p", { class: "muted small" }, "Nichts offen.");
+  // Offene Listen lassen sich per Griff (⋮⋮) umsortieren
+  const list = (items, { done = false } = {}) => items.length
+    ? (done ? h("div", { class: "todo-list" }, items.map((t) => todoRow(t, { showVorhaben: true })))
+      : makeSortable(h("div", { class: "todo-list" }, items.map((t) => todoRow(t, { showVorhaben: true, sortable: items.length > 1 })))))
+    : h("p", { class: "muted small" }, "Nichts offen.");
 
   return h("div", { class: "view-today", id: "timer" },
     h("div", { class: "today-head" },
@@ -87,7 +92,7 @@ export function todayView() {
     section("t-tomorrow", "Morgen fällig", list(tomorrow), { ui, count: tomorrow.length || null }),
     section("t-week", "Nächste 7 Tage", list(week), { ui, count: week.length || null }),
     section("t-nodate", "Ohne Datum", list(noDate), { ui, count: noDate.length || null }),
-    doneToday.length ? section("t-done", "Heute erledigt", list(doneToday), { ui, count: doneToday.length }) : null,
+    doneToday.length ? section("t-done", "Heute erledigt", list(doneToday, { done: true }), { ui, count: doneToday.length }) : null,
     section("t-worked", "Heute gearbeitet", workedBlock, { ui, count: total >= 1 ? fmtHM(total) + " h" : null }),
     h("p", { class: "muted small center" }, "Stand " + fmtDate(tk)));
 }

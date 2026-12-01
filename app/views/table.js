@@ -4,7 +4,7 @@ import { h, icon } from "../ui.js";
 import { FIELDS, ERFOLG_PARTS } from "../model.js";
 import { projects, areas, patch, minutesOf, todosOf, createVorhaben } from "../state.js";
 import { ui, openPanel, openVorhaben, rerender, persistUi } from "../nav.js";
-import { statusSelect, deadlineBadge, preview, statusClass } from "../components.js";
+import { statusSelect, preview, statusClass } from "../components.js";
 import { fmtH } from "../model.js";
 
 const COLS = FIELDS.map((f) => f.key);
@@ -42,7 +42,6 @@ function row(v) {
     h("td", { class: "c-name sticky" + (nameActive ? " active" : ""), onclick: () => openPanel(v.id, "name") },
       h("div", { class: "clamp3 name-text" }, (v.name || "").trim() || h("span", { class: "muted" }, "Name vergeben …")),
       h("div", { class: "title-meta" },
-        deadlineBadge(v),
         h("button", { class: "icon-btn ghost tiny", title: "Als Dokument öffnen", "aria-label": "Als Dokument öffnen",
           onclick: (e) => { e.stopPropagation(); openVorhaben(v.id); } }, icon("open")))),
     h("td", { class: "c-title" + (titleActive ? " active" : ""), tabindex: "0", onclick: () => openPanel(v.id, "titel") },

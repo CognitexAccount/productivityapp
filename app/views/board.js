@@ -4,7 +4,7 @@ import { h, icon } from "../ui.js";
 import { STATUS, STATUS_LABEL, fmtShort, fmtH } from "../model.js";
 import { projects, areaName, todosOf, minutesOf, vName } from "../state.js";
 import { ui, openVorhaben } from "../nav.js";
-import { deadlineBadge, statusClass, changeStatus } from "../components.js";
+import { statusClass, changeStatus } from "../components.js";
 import { openCapture } from "../capture.js";
 
 const inArea = (v) => ui.area === "all" || v.areaId === ui.area;
@@ -31,7 +31,6 @@ function card(v) {
     v.name && v.title ? h("div", { class: "card-title clamp3" }, v.title) : null,
     h("div", { class: "card-meta" },
       dates ? h("span", { class: "meta-item" }, dates) : null,
-      deadlineBadge(v),
       open ? h("span", { class: "meta-item" }, "☐ " + open) : null,
       min >= 1 ? h("span", { class: "meta-item" }, icon("clock"), fmtH(min)) : null));
   return c;

@@ -3,7 +3,7 @@
 
 import { h } from "../ui.js";
 import { STATUS, STATUS_LABEL, todayKey, addDays, diffDays, parseKey, dateKey, fmtShort, MONTHS } from "../model.js";
-import { projects, areas, deadline, vName } from "../state.js";
+import { projects, areas, vName } from "../state.js";
 import { ui, openVorhaben, rerender, persistUi } from "../nav.js";
 import { statusClass } from "../components.js";
 
@@ -52,15 +52,11 @@ export function timelineView() {
     body.append(h("div", { class: "tl-area" }, a.name));
     rows.forEach((v) => {
       const s = v.start || null, e = v.end || null;
-      const dl = deadline(v);
       const track = h("div", { class: "tl-track" }, gridLines(), todayLine());
       if (s && e) {
         const left = pct(s), right = pct(e);
         track.append(h("div", { class: "tl-bar " + statusClass(v.status), style: { left: left + "%", width: Math.max(0.8, right - left) + "%" },
           title: fmtShort(s) + " – " + fmtShort(e) }));
-        if (dl && dl.kind === "over" && tk > e) {
-          track.append(h("div", { class: "tl-overrun", style: { left: right + "%", width: Math.max(0.5, pct(tk) - right) + "%" }, title: "überzogen seit " + fmtShort(e) }));
-        }
       } else if (s) {
         const left = pct(s), right = pct(tk > s ? tk : s);
         track.append(h("div", { class: "tl-bar open " + statusClass(v.status), style: { left: left + "%", width: Math.max(0.8, right - left) + "%" }, title: "ab " + fmtShort(s) + " (kein Enddatum)" }));
@@ -71,7 +67,7 @@ export function timelineView() {
         onkeydown: (ev) => { if (ev.key === "Enter") openVorhaben(v.id); } },
         h("div", { class: "tl-label" },
           h("div", { class: "clamp2", title: v.title || "" }, vName(v)),
-          h("div", { class: "muted tiny-txt" }, (STATUS_LABEL[v.status] || v.status) + (dl && dl.kind === "over" ? " · Frist überschritten" : ""))),
+          h("div", { class: "muted tiny-txt" }, STATUS_LABEL[v.status] || v.status)),
         track));
     });
   });

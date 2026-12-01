@@ -104,13 +104,33 @@ export function assignableProjects() {
   return s ? [...list, s] : list;
 }
 
+// Reihenfolge: offene vor erledigten; dann die selbst gezogene Reihenfolge (order);
+// noch nie sortierte Aufgaben danach nach Fälligkeit und Anlage.
+const hasOrder = (t) => typeof t.order === "number";
 function todoSort(a, b) {
   if (!!a.done !== !!b.done) return a.done ? 1 : -1;
+  if (hasOrder(a) && hasOrder(b) && a.order !== b.order) return a.order - b.order;
+  if (hasOrder(a) !== hasOrder(b)) return hasOrder(a) ? -1 : 1;
   const da = a.due || "9999", db = b.due || "9999";
   if (da !== db) return da < db ? -1 : 1;
   return (a.created || 0) - (b.created || 0);
 }
 export const sortTodos = (list) => list.slice().sort(todoSort);
+
+// Neue Reihenfolge einer Liste übernehmen (ids von oben nach unten). Die Aufgaben tauschen
+// nur ihre bisherigen Plätze untereinander – so bleibt ihre Lage relativ zu Aufgaben in
+// anderen Listen (z. B. Projekt vs. To-Do-Bereich) erhalten.
+export function reorderTodos(ids) {
+  const items = ids.map((id) => byId("todos", id)).filter(Boolean);
+  if (items.length < 2) return;
+  let maxO = Math.max(0, ...live("todos").filter(hasOrder).map((t) => t.order));
+  let slots = sortTodos(items).map((t) => (hasOrder(t) ? t.order : ++maxO));
+  if (new Set(slots).size !== slots.length) slots = items.map(() => ++maxO);
+  slots.sort((x, y) => x - y);
+  let changed = false;
+  items.forEach((t, i) => { if (t.order !== slots[i]) { patch("todos", t.id, { order: slots[i] }, { silent: true }); changed = true; } });
+  if (changed) notify();
+}
 export const todosOf = (vid) => sortTodos(live("todos").filter((t) => t.vorhabenId === vid));
 
 // Tatsächlich gelaufene Zeit des Timers in ms (ohne Pausen)
@@ -148,16 +168,6 @@ export function minutesRange(fromKey, toKey) {
   if (k >= fromKey && k <= toKey) m += runningMin(() => true);
   return m;
 }
-
-// Fristwächter: überschritten oder bald fällig
-export function deadline(v) {
-  if (!isActive(v) || !v.end) return null;
-  const d = diffDays(todayKey(), v.end);
-  if (d < 0) return { kind: "over", days: -d };
-  if (d <= 7 && v.status === "Läuft") return { kind: "soon", days: d };
-  return null;
-}
-export const overdueVorhaben = () => live("vorhaben").filter((v) => (deadline(v) || {}).kind === "over");
 
 export function lastActivity(vid) {
   const v = byId("vorhaben", vid);

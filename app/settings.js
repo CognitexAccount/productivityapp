@@ -83,11 +83,6 @@ function notifyBlock(redraw) {
     st === "unsupported" ? h("p", { class: "muted small" }, "Auf dem iPhone gehen Benachrichtigungen nur, wenn die App über „Teilen → Zum Home-Bildschirm“ installiert und von dort geöffnet wird.") : null,
     h("div", { class: "row-wrap" },
       st === "default" ? h("button", { class: "btn primary", onclick: async () => { await requestNotify(); redraw(); } }, "Benachrichtigungen erlauben") : null,
-      st === "granted" ? h("button", { class: "btn", onclick: async () => {
-        const ok = await sysNotify("⏰ Test", "So sieht die Benachrichtigung aus, wenn ein Timer abläuft.");
-        if (!ok) toast("Benachrichtigung konnte nicht angezeigt werden");
-      } }, "Test-Benachrichtigung") : null,
-      h("button", { class: "btn", onclick: () => { ensureAudio(); unlockAudio(); ringNow(); setTimeout(cancelAlarm, 3000); } }, "Signalton testen (3 s)"),
       h("button", { class: "btn primary", onclick: () => {
         // Probealarm wie bei einem echten Countdown: Ton vorab eingeplant, Benachrichtigung + Ton bei Ablauf
         ensureAudio(); unlockAudio(); if (notifyState() === "default") requestNotify();

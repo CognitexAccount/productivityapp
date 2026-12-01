@@ -1,10 +1,10 @@
-// Einstieg: App-Rahmen, Routing, Rendern, laufender Timer, Fristwächter.
+// Einstieg: App-Rahmen, Routing, Rendern, laufender Timer.
 
 import { h, icon, toast, confirmDialog, isMobile, modal } from "./ui.js";
 import { STATUS_LABEL, FIELD, todayKey, fmtClock, fmtShort, fmtHM } from "./model.js";
 import {
   store, subscribe, loadCache, initSync, ensureDefaultAreas, byId, live, areas, patch, settings,
-  overdueVorhaben, onPinRequired, finishCountdown, countdownEnd, toggleTodo, setField, notify as notifyState,
+  onPinRequired, finishCountdown, countdownEnd, toggleTodo, setField, notify as notifyState,
   projects, vName, ensureSonstiges, setSingleton,
 } from "./state.js";
 import { ui, setRender, go, persistUi } from "./nav.js";
@@ -14,6 +14,7 @@ import { ALARM_SEC, scheduleAlarm, cancelAlarm, isScheduled, syncAlarm, vibrate,
 import { defaultHints } from "./fields.js";
 import { openTimeEntry } from "./timeentry.js";
 import { openCapture } from "./capture.js";
+import { isDragging } from "./sortable.js";
 import { openSettings, pinPrompt } from "./settings.js";
 import { panelView, centerActiveChip } from "./panel.js";
 import { tableView, refreshTableArrows } from "./views/table.js";
@@ -63,7 +64,7 @@ const root = document.getElementById("app");
 let pendingRender = false;
 const isEditing = () => {
   const a = document.activeElement;
-  return !!(a && a.closest && a.closest("#app [data-live-edit]"));
+  return isDragging() || !!(a && a.closest && a.closest("#app [data-live-edit]"));
 };
 function requestRender() {
   if (isEditing()) { pendingRender = true; return; }
@@ -191,16 +192,6 @@ function checkCountdown() {
   }
 }
 
-function banner() {
-  if (!["heute", "board", "tabelle", "zeitleiste"].includes(ui.route)) return null;
-  const over = overdueVorhaben().filter((v) => !v.system && (ui.area === "all" || v.areaId === ui.area));
-  if (!over.length) return null;
-  return h("div", { class: "banner" }, icon("warn"),
-    h("span", null, h("strong", null, "Fristwächter: "), over.length === 1 ? "1 Vorhaben ist über seiner Laufzeit – " : over.length + " Vorhaben sind über ihrer Laufzeit – ",
-      over.map((v, i) => [i ? ", " : "", h("a", { href: "#/v/" + v.id }, vName(v)), " (bis " + fmtShort(v.end) + ")"])),
-    h("span", { class: "muted small" }, "Verlängern, abschließen oder bewusst beenden?"));
-}
-
 function moreSheet() {
   const back = h("div", { class: "sheet-back", onclick: (e) => { if (e.target === back) back.remove(); } });
   const pick = (fn) => () => { back.remove(); fn(); };
@@ -245,7 +236,7 @@ function shell() {
   const panel = panelView();
   return h("div", { class: "shell" + (panel ? " has-panel" : "") },
     side,
-    h("div", { class: "content" }, top, runbar(), banner(), main),
+    h("div", { class: "content" }, top, runbar(), main),
     tabs,
     h("button", { class: "fab", "aria-label": "Idee parken", title: "Idee parken", onclick: openCapture }, icon("idea")),
     panel);

@@ -8,6 +8,7 @@
 export const ALARM_SEC = 120;
 
 let actx = null, osc = null, gain = null, scheduledFor = 0;
+let keep = null; // Wachhalter während eines Countdowns (siehe keepAlive)
 
 export function ensureAudio() {
   try {
@@ -62,8 +63,10 @@ export function ringNow() {
     const a = getAudioEl();
     a.muted = false; a.currentTime = 0;
     const p = a.play();
+    stopKeepAlive();
     // Spielt das Audio-Element, den vorab geplanten Web-Audio-Ton abschalten (sonst doppelt)
-    if (p && p.then) p.then(stopOsc).catch(() => {});
+    if (p && p.then) p.then(() => { stopOsc(); if (window.__alarm) window.__alarm.ring = "audio"; })
+      .catch((e) => { if (window.__alarm) window.__alarm.ring = "webaudio (" + (e && e.name) + ")"; });
     clearTimeout(audioStop);
     audioStop = setTimeout(() => { try { a.pause(); } catch (e) { /* egal */ } if (window.__alarm) window.__alarm.active = false; }, ALARM_SEC * 1000);
     window.__alarm = { ...(window.__alarm || {}), active: true, audioEl: true, seconds: ALARM_SEC };
@@ -75,8 +78,30 @@ function stopOsc() {
   try { if (gain) gain.disconnect(); } catch (e) { /* egal */ }
   osc = null; gain = null;
 }
+/* Wachhalter: Solange ein Countdown läuft, gibt die Seite ein extrem leises 30-Hz-Signal aus
+   (unhörbar, ca. −66 dB). Chrome stuft den Tab dadurch als „spielt Audio“ ein und bremst oder
+   friert ihn im Hintergrund nicht ein – Signalton und Benachrichtigung kommen pünktlich.
+   (Am Tab erscheint dabei das Lautsprecher-Symbol.) */
+function startKeepAlive() {
+  if (keep || !actx) return;
+  try {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.frequency.value = 30;
+    g.gain.value = 0.0005;
+    o.connect(g); g.connect(actx.destination);
+    o.start();
+    keep = { o, g };
+  } catch (e) { keep = null; }
+}
+function stopKeepAlive() {
+  if (!keep) return;
+  try { keep.o.stop(); keep.o.disconnect(); keep.g.disconnect(); } catch (e) { /* egal */ }
+  keep = null;
+}
+
 export function cancelAlarm() {
   clearTimeout(audioStop);
+  stopKeepAlive();
   try { if (audioEl) { audioEl.pause(); audioEl.currentTime = 0; } } catch (e) { /* egal */ }
   stopOsc();
   scheduledFor = 0;
@@ -96,6 +121,7 @@ export function scheduleAlarm(atMs) {
   gain.connect(actx.destination);
   osc = actx.createOscillator();
   osc.type = "triangle";
+  osc.connect(gain); // (fehlte früher – der vorab geplante Ton war dadurch stumm)
   // Muster: drei kurze Töne, dann Pause – alle 1,6 s, ALARM_SEC lang
   for (let t = 0; t < ALARM_SEC; t += 1.6) {
     [0, 0.22, 0.44].forEach((k, i) => {
@@ -109,8 +135,16 @@ export function scheduleAlarm(atMs) {
   osc.start(t0);
   osc.stop(t0 + ALARM_SEC + 0.5);
   scheduledFor = atMs;
+  if (atMs - Date.now() > 1500) startKeepAlive();
   window.__alarm = { scheduledFor: atMs, seconds: ALARM_SEC, active: true }; // für Tests sichtbar
   return true;
+}
+
+// Ist der Wecker scharf? (Ton eingeplant + Audio läuft) – für die Anzeige in der Timer-Leiste
+export const audioArmed = () => !!(osc && actx && actx.state === "running");
+// Audio nach Hintergrund/Sperre wieder anwerfen (Chrome erlaubt das nach einer früheren Interaktion)
+export function wakeAudio() {
+  try { if (actx && actx.state !== "running") actx.resume(); } catch (e) { /* egal */ }
 }
 
 export const isScheduled = () => !!osc;
@@ -142,7 +176,7 @@ export function requestNotify() {
 // Systembenachrichtigung – über den Service Worker (Pflicht bei Chrome auf Android), sonst direkt
 export async function notify(title, body) {
   if (!("Notification" in window) || Notification.permission !== "granted") return false;
-  const opts = { body, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", tag: "projektsystem-timer", renotify: true, requireInteraction: true, vibrate: [400, 200, 400, 200, 400] };
+  const opts = { body, icon: "/icons/icon-192.png", badge: "/icons/icon-192.png", tag: "projektsystem-timer", renotify: true, requireInteraction: true, silent: false, vibrate: [400, 200, 400, 200, 400] };
   try {
     if ("serviceWorker" in navigator) {
       const reg = await navigator.serviceWorker.getRegistration();

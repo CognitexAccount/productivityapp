@@ -10,7 +10,7 @@ import {
 import { ui, setRender, go, persistUi } from "./nav.js";
 import { setStatusChanger, timerButton, startTimerUI, pauseButton, runText, runClock, runPct } from "./components.js";
 import { onlyHeadings } from "./editor.js";
-import { ALARM_SEC, scheduleAlarm, cancelAlarm, isScheduled, syncAlarm, vibrate, notify, ringNow } from "./alarm.js";
+import { ALARM_SEC, scheduleAlarm, cancelAlarm, isScheduled, syncAlarm, vibrate, notify, ringNow, ensureAudio, unlockAudio, askNotify, audioArmed, wakeAudio, notifyState as notifyPerm } from "./alarm.js";
 import { defaultHints } from "./fields.js";
 import { openTimeEntry } from "./timeentry.js";
 import { openCapture } from "./capture.js";
@@ -116,9 +116,27 @@ function runbar() {
       h("div", { class: "run-what clamp1" }, t ? t.title : "Stoppuhr am Projekt"),
       v ? h("a", { class: "run-v clamp1", href: v.system ? "#/heute" : "#/v/" + v.id }, vName(v)) : null),
     h("span", { class: "run-time num", id: "runTime" }, runText(r)),
+    r.dur && !r.pausedAt ? alarmBadge() : null,
     pauseButton(),
     timerButton({ todoId: r.todoId, vorhabenId: r.vorhabenId, label: "Stopp" }),
     r.dur ? h("span", { class: "run-progress", id: "runBar", style: { width: runPct(r) + "%" } }) : null);
+}
+
+/* ── Wecker-Anzeige in der Timer-Leiste: Glocke = Ton ist scharf; sonst „Ton aktivieren“ ── */
+function alarmBadge() {
+  const armed = audioArmed();
+  const perm = notifyPerm();
+  const title = (armed ? "Signalton ist scharf" : "Signalton noch nicht aktiv – antippen") +
+    (perm === "granted" ? " · Benachrichtigung an" : perm === "denied" ? " · Benachrichtigungen blockiert (siehe Einstellungen)" : " · Benachrichtigung noch nicht erlaubt");
+  return h("button", { class: "alarm-badge" + (armed ? " ok" : " warn"), id: "alarmBadge", title, "aria-label": title,
+    onclick: (e) => {
+      e.stopPropagation();
+      const end = countdownEnd();
+      ensureAudio(); unlockAudio(); askNotify();
+      if (end) scheduleAlarm(end);
+      toast(audioArmed() ? "Signalton ist scharf ✓" : "Signalton aktiviert");
+      requestRender();
+    } }, icon("bell"), armed ? null : h("span", null, "Ton an"));
 }
 
 /* ── Countdown abgelaufen: Alarm-Dialog ── */
@@ -129,12 +147,16 @@ function showAlarm(info) {
   const what = t ? t.title : v ? vName(v) : "Countdown";
   const min = info.entry ? info.entry.min : (info.dur * 1000 - (info.offsetMs || 0)) / 60000;
   if (alarmClose) alarmClose(); // (sagt auch einen laufenden Ton ab – deshalb vor dem neuen Ton)
-  // Seite sichtbar: Ton sofort über das Audio-Element (klingt auch bei iPhone-Stummschalter);
-  // im Hintergrund klingelt der vorab geplante WebAudio-Ton.
-  if (document.visibilityState === "visible") ringNow();
-  else if (!isScheduled() || Date.now() > info.end + 5000) scheduleAlarm(Date.now());
+  // Zwei Wege, damit es sicher klingelt: der vorab geplante Web-Audio-Ton (pünktlich, auch im
+  // Hintergrund) und zusätzlich das Audio-Element (klingt auch bei iPhone-Stummschalter).
+  // Spielt das Audio-Element, schaltet es den Web-Audio-Ton ab – es klingelt nie doppelt.
+  wakeAudio();
+  if (!isScheduled() || Date.now() > info.end + 5000) scheduleAlarm(Date.now());
+  ringNow();
   vibrate();
   notify("⏰ Zeit ist um", what + (v && t ? " (" + vName(v) + ")" : "") + " – " + fmtHM(min) + " h gebucht");
+  const oldTitle = document.title;
+  document.title = "⏰ Zeit ist um! · Projektsystem";
   alarmClose = modal({
     title: "⏰ Zeit ist um",
     body: h("div", { class: "alarm" },
@@ -143,7 +165,7 @@ function showAlarm(info) {
       v && t ? h("div", { class: "muted small" }, vName(v)) : null,
       h("p", { class: "muted small" }, fmtHM(min) + " h wurden gebucht. Der Signalton läuft bis zu " + Math.round(ALARM_SEC / 60) + " Minuten, wenn du ihn nicht ausstellst.")),
     actions: [
-      { label: "+5 Min", onClick: (c) => { c(); startTimerUI({ vorhabenId: info.vorhabenId, todoId: info.todoId, dur: 5 * 60 }); } },
+      { label: "+30 Min", onClick: (c) => { c(); startTimerUI({ vorhabenId: info.vorhabenId, todoId: info.todoId, dur: 30 * 60 }); toast("Weiter: noch 30 Min – die Zeit wird zusätzlich gebucht"); } },
       t && !t.done ? { label: "Erledigt ✓", onClick: (c) => {
         c();
         const cur = byId("todos", t.id);
@@ -153,7 +175,7 @@ function showAlarm(info) {
       } } : null,
       { label: "Alarm aus", primary: true, onClick: (c) => c() },
     ].filter(Boolean),
-    onClose: () => { cancelAlarm(); alarmClose = null; },
+    onClose: () => { cancelAlarm(); alarmClose = null; document.title = oldTitle; },
   });
 }
 function checkCountdown() {
@@ -162,7 +184,11 @@ function checkCountdown() {
   const info = finishCountdown();
   if (!info) return;
   if (Date.now() - info.end < 5 * 60000) showAlarm(info);
-  else toast("Countdown war während deiner Abwesenheit abgelaufen – " + fmtHM(info.dur / 60) + " h gebucht");
+  else {
+    const min = info.entry ? info.entry.min : info.dur / 60;
+    toast("Countdown war während deiner Abwesenheit abgelaufen – " + fmtHM(min) + " h gebucht");
+    notify("⏰ Zeit war um", "Countdown abgelaufen – " + fmtHM(min) + " h gebucht");
+  }
 }
 
 function banner() {
@@ -267,6 +293,11 @@ setInterval(() => {
   checkCountdown();
   const r = store.state.running;
   if (!r || !r.start) return;
+  if (r.dur && !r.pausedAt) {
+    wakeAudio();
+    const b = document.getElementById("alarmBadge");
+    if (b && b.classList.contains("ok") !== audioArmed()) requestRender();
+  }
   const rt = document.getElementById("runTime");
   if (rt) rt.textContent = runText(r);
   const ft = document.getElementById("focusTime");
@@ -278,8 +309,15 @@ setInterval(() => {
 // (Browser erlauben Ton erst nach einer Interaktion).
 document.addEventListener("pointerdown", () => {
   const end = countdownEnd();
-  if (end && Date.now() < end && !isScheduled()) scheduleAlarm(end);
+  if (end && Date.now() < end && !isScheduled()) { ensureAudio(); scheduleAlarm(end); }
+  wakeAudio();
 }, true);
+// Zurück im Tab: sofort prüfen (nicht erst beim nächsten Sekundentakt) und Audio wieder anwerfen
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  wakeAudio();
+  checkCountdown();
+});
 
 // Früher automatisch eingefügte, leer gebliebene Leitfragen-Gliederungen entfernen
 function cleanupOutlines() {

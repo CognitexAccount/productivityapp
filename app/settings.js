@@ -4,7 +4,7 @@ import { h, icon, modal, toast, confirmDialog } from "./ui.js";
 import { todayKey, fmtH } from "./model.js";
 import { store, live, areas, settings, setSingleton, upsert, patch, removeItem, uid, importState, setPin, notify, assignableProjects, vName } from "./state.js";
 import { HINT_FIELDS, hintsFor, defaultHints } from "./fields.js";
-import { notifyState, requestNotify, notify as sysNotify, ensureAudio, unlockAudio, ringNow, cancelAlarm } from "./alarm.js";
+import { notifyState, requestNotify, notify as sysNotify, ensureAudio, unlockAudio, ringNow, cancelAlarm, scheduleAlarm } from "./alarm.js";
 import { downloadCsv } from "./export.js";
 
 /* ── Daten aus dem alten Zeittracker (über /api/data weiterhin lesbar) ── */
@@ -87,8 +87,21 @@ function notifyBlock(redraw) {
         const ok = await sysNotify("⏰ Test", "So sieht die Benachrichtigung aus, wenn ein Timer abläuft.");
         if (!ok) toast("Benachrichtigung konnte nicht angezeigt werden");
       } }, "Test-Benachrichtigung") : null,
-      h("button", { class: "btn", onclick: () => { ensureAudio(); unlockAudio(); ringNow(); setTimeout(cancelAlarm, 3000); } }, "Signalton testen (3 s)")),
-    h("p", { class: "muted small" }, "Tipp: Am Handy muss die App geöffnet bleiben (Bildschirm an), damit der Ton klingelt – bei gesperrtem Bildschirm unterdrücken iOS und Android Töne von Webseiten."));
+      h("button", { class: "btn", onclick: () => { ensureAudio(); unlockAudio(); ringNow(); setTimeout(cancelAlarm, 3000); } }, "Signalton testen (3 s)"),
+      h("button", { class: "btn primary", onclick: () => {
+        // Probealarm wie bei einem echten Countdown: Ton vorab eingeplant, Benachrichtigung + Ton bei Ablauf
+        ensureAudio(); unlockAudio(); if (notifyState() === "default") requestNotify();
+        scheduleAlarm(Date.now() + 10000);
+        toast("Probealarm in 10 Sekunden – wechsle ruhig in einen anderen Tab oder ein anderes Programm");
+        setTimeout(() => {
+          ringNow();
+          sysNotify("⏰ Probealarm", "So meldet sich der Timer, wenn die Arbeitszeit um ist.");
+          setTimeout(cancelAlarm, 8000);
+        }, 10000);
+      } }, "Probealarm in 10 s")),
+    h("p", { class: "muted small" }, "Am besten einmal „Probealarm“ drücken und in einen anderen Tab wechseln: Nach 10 Sekunden sollte es klingeln und eine Benachrichtigung erscheinen."),
+    h("p", { class: "muted small" }, "Kommt keine Benachrichtigung, obwohl hier „erlaubt ✓“ steht: Dann sind Benachrichtigungen für Chrome im Betriebssystem aus. Mac: Systemeinstellungen → Mitteilungen → Google Chrome → „Mitteilungen erlauben“ (und „Nicht stören“/Fokus aus). Windows: Einstellungen → System → Benachrichtigungen → Google Chrome an (und „Nicht stören“ aus)."),
+    h("p", { class: "muted small" }, "Der Tab mit dem Projektsystem muss offen bleiben (er darf im Hintergrund liegen). Während ein Countdown läuft, zeigt Chrome am Tab ein Lautsprecher-Symbol – das hält den Wecker wach. Am Handy muss die App geöffnet bleiben (Bildschirm an); bei gesperrtem Bildschirm unterdrücken iOS und Android Töne von Webseiten."));
 }
 
 /* ── Einstellungen-Dialog ── */

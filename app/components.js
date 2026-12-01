@@ -2,7 +2,7 @@
 
 import { h, icon, toast } from "./ui.js";
 import { STATUS, STATUS_LABEL, EST_OPTIONS, DEFAULT_EST, fmtShort, fmtHM, fmtClock, todayKey, diffDays } from "./model.js";
-import { ensureAudio, scheduleAlarm, cancelAlarm, askNotify, unlockAudio } from "./alarm.js";
+import { ensureAudio, scheduleAlarm, cancelAlarm, askNotify, unlockAudio, notifyState } from "./alarm.js";
 import { store, byId, deadline, minutesTodo, toggleTodo, startTimer, stopTimer, pauseTimer, resumeTimer, elapsedMs, remainingMs, countdownEnd, patch, removeItem, vName } from "./state.js";
 import { openDoneTime, openDueEdit, openTodoEdit, deleteTodoUI } from "./timeentry.js";
 import { openVorhaben, persistUi } from "./nav.js";
@@ -62,7 +62,9 @@ export function startTimerUI({ vorhabenId, todoId = null, dur = null }) {
     scheduleAlarm(countdownEnd());
     askNotify();
     const r = store.state.running;
-    toast(r.offsetMs ? "Weiter bei „noch " + runClock(r) + "“" : "Countdown läuft – " + Math.round(dur / 60) + " Min");
+    const perm = notifyState();
+    toast((r.offsetMs ? "Weiter bei „noch " + runClock(r) + "“" : "Countdown läuft – " + Math.round(dur / 60) + " Min") +
+      (perm === "denied" ? " · Benachrichtigungen sind blockiert (Einstellungen → Benachrichtigungen & Ton)" : ""));
   } else {
     cancelAlarm();
     toast("Stoppuhr läuft");

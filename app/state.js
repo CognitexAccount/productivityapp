@@ -98,7 +98,7 @@ export function ensureSonstiges() {
 }
 // Auswahlliste für die Zuordnung von To-Dos/Zeiten: aktive Projekte zuerst, „Sonstiges“ immer am Ende
 export function assignableProjects() {
-  const list = projects().filter((v) => v.status !== "Abgeschlossen")
+  const list = projects().filter((v) => v.status !== "Abgeschlossen" && v.status !== "Idee")
     .sort((a, b) => (isActive(b) ? 1 : 0) - (isActive(a) ? 1 : 0) || vName(a).localeCompare(vName(b), "de"));
   const s = byId("vorhaben", SONSTIGES_ID);
   return s ? [...list, s] : list;

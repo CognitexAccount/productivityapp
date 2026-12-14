@@ -10,7 +10,7 @@
    selben Stand. */
 (function (root) {
   "use strict";
-  var COLLECTIONS = ["areas", "vorhaben", "todos", "goals", "timeEntries"];
+  var COLLECTIONS = ["areas", "vorhaben", "todos", "goals", "timeEntries", "meilensteine"];
   var SINGLETONS = ["settings", "running"];
 
   // JSON mit sortierten Schlüsseln: Vergleiche hängen nicht von der Feldreihenfolge ab

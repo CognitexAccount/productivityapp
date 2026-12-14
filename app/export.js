@@ -10,7 +10,7 @@
 
 import { h, modal, toast } from "./ui.js";
 import { FIELDS, ERFOLG_PARTS, STATUS_LABEL, DEFAULT_EST, todayKey, fmtDate, fmtShort, fmtH, fmtHM } from "./model.js";
-import { byId, live, areaName, todosOf, minutesOf, store, vName } from "./state.js";
+import { byId, live, areaName, todosOf, minutesOf, store, vName, milestonesOf } from "./state.js";
 import { sanitize } from "./editor.js";
 
 /* ── Hilfen ── */
@@ -118,6 +118,21 @@ export async function buildPdf(vid) {
 
   const section = (label, body) => { content.push({ text: label, style: "h2" }); content.push(...body); };
   const todos = todosOf(v.id);
+
+  const ms = milestonesOf(v.id);
+  if (ms.length) {
+    section("Meilensteine", [{
+      table: {
+        headerRows: 1, widths: [20, "*", 62, 70],
+        body: [
+          [{ text: "", style: "th" }, { text: "Meilenstein", style: "th" }, { text: "Ziel", style: "th" }, { text: "Erreicht", style: "th" }],
+          ...ms.map((m) => [{ text: m.done ? "[x]" : "[  ]", bold: true, color: m.done ? "#1f9d57" : "#8a929e" }, { text: m.title },
+            m.date ? fmtDate(m.date) : "–", m.done ? (m.doneAt ? fmtDate(m.doneAt) : "ja") : "–"]),
+        ],
+      },
+      layout: "lightHorizontalLines", margin: [0, 2, 0, 6],
+    }]);
+  }
 
   if (todos.length) {
     section("To-Dos", [{

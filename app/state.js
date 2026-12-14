@@ -1,7 +1,7 @@
 // Datenhaltung, Cloud-Sync und Aktionen des Projektsystems.
 //
 // Der komplette Stand liegt in store.state (Sammlungen: areas, vorhaben, todos,
-// goals, timeEntries; Einzelwerte: settings, running). Jede Änderung bekommt
+// goals, timeEntries, meilensteine; Einzelwerte: settings, running). Jede Änderung bekommt
 // einen Zeitstempel u, wird lokal gespeichert und (entprellt) an /api/system
 // geschickt. Der Server führt pro Eintrag zusammen (shared/sync.js), dadurch
 // können mehrere Geräte parallel arbeiten, ohne sich Änderungen zu überschreiben.
@@ -132,6 +132,22 @@ export function reorderTodos(ids) {
   if (changed) notify();
 }
 export const todosOf = (vid) => sortTodos(live("todos").filter((t) => t.vorhabenId === vid));
+
+// Meilensteine eines Vorhabens: nach Zieldatum (ohne Datum zuletzt), dann nach Anlage
+export function milestonesOf(vid) {
+  return live("meilensteine").filter((m) => m.vorhabenId === vid)
+    .sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999") || (a.created || 0) - (b.created || 0));
+}
+export function addMilestone(vorhabenId, title, date) {
+  title = (title || "").trim();
+  if (!title || !vorhabenId) return null;
+  return upsert("meilensteine", { id: uid(), vorhabenId, title, date: date || "", done: false, created: Date.now() });
+}
+export function toggleMilestone(id, done) {
+  patch("meilensteine", id, done ? { done: true, doneAt: todayKey() } : { done: false, doneAt: null });
+}
+// Zustand für die Anzeige: erreicht, überfällig oder offen
+export const milestoneState = (m) => (m.done ? "done" : m.date && m.date < todayKey() ? "late" : "open");
 
 // Tatsächlich gelaufene Zeit des Timers in ms (ohne Pausen)
 export function elapsedMs(r) {

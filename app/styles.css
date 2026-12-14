@@ -69,10 +69,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .link-btn { background: none; border: 0; padding: 4px 0; color: var(--accent); cursor: pointer; font-weight: 550; text-align: left; }
 .link-btn.small { font-size: 13px; }
 .link-btn.strong { font-weight: 650; color: var(--ink); font-size: 15.5px; }
-.txt, .sel, .date-in, .num-in, .dur-in, .todo-new, .todo-input, .capture-ta {
+.txt, .sel, .date-in, .num-in, .dur-in, .todo-new, .todo-input, .ms-new, .ms-title, .capture-ta {
   background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; min-width: 0;
 }
-.txt:focus, .sel:focus, .date-in:focus, .num-in:focus, .dur-in:focus, .todo-new:focus, .todo-input:focus, .capture-ta:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.txt:focus, .sel:focus, .date-in:focus, .num-in:focus, .dur-in:focus, .todo-new:focus, .todo-input:focus, .ms-new:focus, .ms-title:focus, .capture-ta:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .sel.small, .date-in.small, .txt.small { padding: 4px 7px; font-size: 13px; }
 .num-in { width: 76px; }
 .dur-in { width: 72px; }
@@ -675,4 +675,41 @@ body.todo-dragging, body.todo-dragging * { cursor: grabbing !important; user-sel
 @media (max-width: 760px) {
   .drag-handle { opacity: .6; width: 26px; height: 40px; }
   .todo .drag-handle + .chk + .todo-main { flex-basis: calc(100% - 74px); }
+}
+
+/* ── Zeitplan & Meilensteine ── */
+.plan { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; margin-top: 2px; }
+.plan-head .lbl { margin: 0; }
+.plan-strip { padding: 4px 9px 0; }
+.plan-track { position: relative; height: 22px; }
+.plan-track::before { content: ""; position: absolute; left: 0; right: 0; top: 10px; height: 2px; background: var(--line); border-radius: 2px; }
+.plan-bar { position: absolute; top: 7px; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.plan-today { position: absolute; top: 1px; bottom: 1px; width: 2px; margin-left: -1px; background: var(--danger); border-radius: 1px; }
+.plan-ends { display: flex; justify-content: space-between; margin-top: 2px; }
+.ms-dot, .tl-ms { position: absolute; width: 12px; height: 12px; margin-left: -6px; transform: rotate(45deg); border-radius: 2px; border: 2px solid var(--accent); background: var(--card); box-sizing: border-box; }
+.ms-dot { top: 5px; }
+.ms-dot.ms-done, .tl-ms.ms-done { background: var(--good); border-color: var(--good); }
+.ms-dot.ms-late, .tl-ms.ms-late { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 25%, var(--card)); }
+.tl-ms { top: 16px; z-index: 2; padding: 0; cursor: pointer; width: 14px; height: 14px; margin-left: -7px; }
+.tl-ms::after { content: ""; position: absolute; inset: -8px; }
+.tl-ms:hover, .tl-ms:focus-visible { box-shadow: 0 0 0 3px var(--accent-soft); outline: none; }
+.ms-list { display: flex; flex-direction: column; }
+.ms-row { display: flex; align-items: center; gap: 8px; padding: 4px 2px; border-bottom: 1px solid var(--line); min-height: 44px; }
+.ms-ic { color: var(--accent); display: inline-flex; flex: none; }
+.ms-ic .ic { width: 15px; height: 15px; }
+.ms-done .ms-ic { color: var(--good); }
+.ms-late .ms-ic { color: var(--warn); }
+.ms-title { flex: 1; min-width: 0; border-color: transparent; background: transparent; padding: 5px 6px; font-weight: 550; }
+.ms-title:hover { border-color: var(--line); }
+.ms-done .ms-title { color: var(--muted); text-decoration: line-through; }
+.ms-hint { font-size: 12px; color: var(--muted); white-space: nowrap; min-width: 84px; text-align: right; }
+.ms-late .ms-hint { color: var(--warn); font-weight: 650; }
+.ms-done .ms-hint { color: var(--good); }
+.ms-add { padding-top: 4px; }
+.ms-add .ms-new { flex: 1; min-width: 180px; }
+@media (max-width: 640px) {
+  .ms-row { flex-wrap: wrap; row-gap: 2px; }
+  .ms-title { flex: 1 1 calc(100% - 80px); }
+  .ms-row .date-in { margin-left: 52px; }
+  .ms-hint { min-width: 0; flex: 1; text-align: left; }
 }

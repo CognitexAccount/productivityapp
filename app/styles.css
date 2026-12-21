@@ -713,3 +713,18 @@ body.todo-dragging, body.todo-dragging * { cursor: grabbing !important; user-sel
   .ms-row .date-in { margin-left: 52px; }
   .ms-hint { min-width: 0; flex: 1; text-align: left; }
 }
+
+/* ── Freier Timer ── */
+.today-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.qt-presets { gap: 8px; }
+.qt-chip { font-size: 15px; padding: 9px 16px; font-weight: 650; }
+.pendbar { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; padding: 9px 12px; border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warn) 12%, var(--card)); border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--line)); font-size: 14px; }
+.pendbar .ic { color: var(--warn); flex: none; }
+.pend-txt { flex: 1; min-width: 0; font-weight: 600; }
+.free-assign .f-row { max-width: 260px; }
+.modal:has(.free-assign) .modal-foot .btn { white-space: nowrap; }
+@media (max-width: 640px) {
+  .modal:has(.free-assign) .modal-foot { display: grid; grid-template-columns: 1fr 1fr; }
+}
+@media (min-width: 641px) { .modal.wide:has(.free-assign) { width: min(620px, 100%); } }

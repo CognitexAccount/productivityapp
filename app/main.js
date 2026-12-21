@@ -8,7 +8,8 @@ import {
   projects, vName, ensureSonstiges, setSingleton,
 } from "./state.js";
 import { ui, setRender, go, persistUi } from "./nav.js";
-import { setStatusChanger, timerButton, startTimerUI, pauseButton, runText, runClock, runPct } from "./components.js";
+import { setStatusChanger, setFreeDoneHandler, timerButton, startTimerUI, pauseButton, runText, runClock, runPct } from "./components.js";
+import { quickTimerButton, openQuickTimer, openFreeAssign, pendingBar } from "./quicktimer.js";
 import { onlyHeadings } from "./editor.js";
 import { ALARM_SEC, scheduleAlarm, cancelAlarm, isScheduled, syncAlarm, vibrate, notify, ringNow, ensureAudio, unlockAudio, askNotify, audioArmed, wakeAudio, notifyState as notifyPerm } from "./alarm.js";
 import { defaultHints } from "./fields.js";
@@ -58,6 +59,7 @@ setStatusChanger(async (vid, status) => {
   if (promoted) toast("Aus dem Ideen-Park übernommen");
 });
 onPinRequired(pinPrompt);
+setFreeDoneHandler(openFreeAssign);
 
 /* ── Rendern ── */
 const root = document.getElementById("app");
@@ -114,7 +116,7 @@ function runbar() {
     onclick: toTimer, onkeydown: (e) => { if (e.key === "Enter") toTimer(e); } },
     h("span", { class: "pulse" }),
     h("div", { class: "run-info" },
-      h("div", { class: "run-what clamp1" }, t ? t.title : "Stoppuhr am Projekt"),
+      h("div", { class: "run-what clamp1" }, t ? t.title : r.free ? "Timer – Aufgabe trägst du danach ein" : "Stoppuhr am Projekt"),
       v ? h("a", { class: "run-v clamp1", href: v.system ? "#/heute" : "#/v/" + v.id }, vName(v)) : null),
     h("span", { class: "run-time num", id: "runTime" }, runText(r)),
     r.dur && !r.pausedAt ? alarmBadge() : null,
@@ -148,6 +150,7 @@ function showAlarm(info) {
   const what = t ? t.title : v ? vName(v) : "Countdown";
   const min = info.entry ? info.entry.min : (info.dur * 1000 - (info.offsetMs || 0)) / 60000;
   if (alarmClose) alarmClose(); // (sagt auch einen laufenden Ton ab – deshalb vor dem neuen Ton)
+  if (info.free) { showFreeAlarm(info); return; }
   // Zwei Wege, damit es sicher klingelt: der vorab geplante Web-Audio-Ton (pünktlich, auch im
   // Hintergrund) und zusätzlich das Audio-Element (klingt auch bei iPhone-Stummschalter).
   // Spielt das Audio-Element, schaltet es den Web-Audio-Ton ab – es klingelt nie doppelt.
@@ -179,13 +182,32 @@ function showAlarm(info) {
     onClose: () => { cancelAlarm(); alarmClose = null; document.title = oldTitle; },
   });
 }
+// Freier Timer abgelaufen: klingeln und gleich fragen, woran gearbeitet wurde
+function showFreeAlarm(info) {
+  wakeAudio();
+  if (!isScheduled() || Date.now() > info.end + 5000) scheduleAlarm(Date.now());
+  ringNow();
+  vibrate();
+  notify("⏰ Zeit ist um", "Timer abgelaufen – trag ein, woran du gearbeitet hast");
+  const oldTitle = document.title;
+  document.title = "⏰ Zeit ist um! · Projektsystem";
+  alarmClose = openFreeAssign(info.pending && info.pending.id, {
+    title: "⏰ Zeit ist um – woran hast du gearbeitet?",
+    intro: "Der Signalton geht aus, sobald du etwas eintippst oder einen Knopf drückst.",
+    onClose: () => { cancelAlarm(); alarmClose = null; document.title = oldTitle; },
+  });
+  if (!alarmClose) cancelAlarm();
+}
 function checkCountdown() {
   const end = countdownEnd();
   if (!end || Date.now() < end) return;
   const info = finishCountdown();
   if (!info) return;
   if (Date.now() - info.end < 5 * 60000) showAlarm(info);
-  else {
+  else if (info.free) {
+    notify("⏰ Zeit war um", "Timer abgelaufen – trag ein, woran du gearbeitet hast");
+    if (info.pending) openFreeAssign(info.pending.id, { title: "Timer war abgelaufen – woran hast du gearbeitet?" });
+  } else {
     const min = info.entry ? info.entry.min : info.dur / 60;
     toast("Countdown war während deiner Abwesenheit abgelaufen – " + fmtHM(min) + " h gebucht");
     notify("⏰ Zeit war um", "Countdown abgelaufen – " + fmtHM(min) + " h gebucht");
@@ -197,6 +219,7 @@ function moreSheet() {
   const pick = (fn) => () => { back.remove(); fn(); };
   back.append(h("div", { class: "sheet" },
     NAV.filter((n) => !MOBILE_TABS.includes(n.r)).map((n) => h("button", { class: "sheet-item", onclick: pick(() => go("#/" + n.r)) }, icon(n.ic), n.label)),
+    h("button", { class: "sheet-item", onclick: pick(openQuickTimer) }, icon("tracker"), "Timer starten"),
     h("button", { class: "sheet-item", onclick: pick(() => openTimeEntry()) }, icon("clock"), "Zeit nachtragen"),
     h("button", { class: "sheet-item", onclick: pick(openSettings) }, icon("settings"), "Einstellungen"),
     h("button", { class: "sheet-item muted", onclick: () => back.remove() }, "Schließen")));
@@ -216,6 +239,7 @@ function shell() {
     h("div", { class: "side-sec" }, h("div", { class: "side-lbl" }, "Bereich"), areaFilter()),
     h("button", { class: "btn idea-btn", onclick: openCapture }, icon("idea"), "Idee parken"),
     h("button", { class: "btn idea-btn", onclick: () => openTimeEntry() }, icon("clock"), "Zeit nachtragen"),
+    quickTimerButton("btn idea-btn"),
     h("div", { class: "side-foot" },
       h("button", { class: "nav-item small", onclick: openSettings }, icon("settings"), h("span", null, "Einstellungen")),
       syncBadge()));
@@ -236,7 +260,7 @@ function shell() {
   const panel = panelView();
   return h("div", { class: "shell" + (panel ? " has-panel" : "") },
     side,
-    h("div", { class: "content" }, top, runbar(), main),
+    h("div", { class: "content" }, top, runbar(), pendingBar(), main),
     tabs,
     h("button", { class: "fab", "aria-label": "Idee parken", title: "Idee parken", onclick: openCapture }, icon("idea")),
     panel);

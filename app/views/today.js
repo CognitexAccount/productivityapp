@@ -6,6 +6,7 @@ import { store, live, byId, isActive, sortTodos, addTodo, minutesRange, runningM
 import { ui } from "../nav.js";
 import { todoRow, timerButton, section, estSelect, pauseButton, runClock, runPct } from "../components.js";
 import { openTimeEntry } from "../timeentry.js";
+import { quickTimerButton } from "../quicktimer.js";
 import { makeSortable } from "../sortable.js";
 
 const inArea = (v) => v && (v.system || ui.area === "all" || v.areaId === ui.area);
@@ -77,11 +78,14 @@ export function todayView() {
       h("div", null,
         h("div", { class: "today-date" }, new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" })),
         h("div", { class: "muted small" }, "Heute erfasst: " + fmtHM(total) + " h · " + doneToday.length + " erledigt")),
-      h("button", { class: "btn small", onclick: () => openTimeEntry() }, icon("clock"), "Zeit nachtragen")),
-    runV ? h("div", { class: "focus-card" },
+      h("div", { class: "today-btns" },
+        quickTimerButton(),
+        h("button", { class: "btn small", onclick: () => openTimeEntry() }, icon("clock"), "Zeit nachtragen"))),
+    runV || (r && r.start && r.free) ? h("div", { class: "focus-card" },
       h("div", { class: "focus-lbl" }, "Du arbeitest gerade an"),
-      h("div", { class: "focus-what" }, runT ? runT.title : "Stoppuhr"),
-      runV.system ? h("span", { class: "focus-v" }, vName(runV)) : h("a", { class: "focus-v", href: "#/v/" + runV.id }, vName(runV)),
+      h("div", { class: "focus-what" }, runT ? runT.title : r.free ? "Freier Timer" : "Stoppuhr"),
+      !runV ? h("span", { class: "focus-v" }, "Woran du gearbeitet hast, trägst du ein, wenn die Zeit um ist")
+        : runV.system ? h("span", { class: "focus-v" }, vName(runV)) : h("a", { class: "focus-v", href: "#/v/" + runV.id }, vName(runV)),
       h("div", { class: "focus-lbl" }, r.pausedAt ? "Pausiert" : r.dur ? "Countdown – noch" : "Stoppuhr läuft seit"),
       h("div", { class: "focus-time" + (r.pausedAt ? " paused" : ""), id: "focusTime" }, runClock(r)),
       r.dur ? h("div", { class: "bar focus-bar" }, h("span", { class: "bar-fill", id: "focusBar", style: { width: runPct(r) + "%" } })) : null,

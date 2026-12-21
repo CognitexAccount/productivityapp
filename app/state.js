@@ -227,7 +227,7 @@ export function toggleTodo(id, done) {
 // dur = Countdown-Dauer in Sekunden (To-Do), null = offene Stoppuhr (Vorhaben).
 // Läuft schon ein Timer, wird er angehalten: Zeit gebucht, Stand am To-Do gemerkt.
 // Ein To-Do mit gemerktem Stand setzt seinen Countdown dort fort.
-export function startTimer({ vorhabenId, todoId = null, dur = null }) {
+export function startTimer({ vorhabenId, todoId = null, dur = null, free = false, carryMin = 0, carryStart = null }) {
   const r = store.state.running;
   if (r && r.start) stopTimer({ silent: true });
   let offsetMs = 0;
@@ -236,7 +236,10 @@ export function startTimer({ vorhabenId, todoId = null, dur = null }) {
     const p = (t && t.progressMs) || 0;
     if (p > 0 && p < dur * 1000 - 1000) offsetMs = p;
   }
-  setSingleton("running", { start: Date.now(), vorhabenId, todoId, dur: dur || null, offsetMs });
+  const run = { start: Date.now(), vorhabenId, todoId, dur: dur || null, offsetMs };
+  // Freier Timer: noch ohne Projekt/Aufgabe – zugeordnet wird erst, wenn die Zeit um ist
+  if (free) Object.assign(run, { vorhabenId: null, todoId: null, free: true, carryMin: carryMin || 0, carryStart: carryStart || null });
+  setSingleton("running", run);
 }
 // Restzeit eines Countdowns in ms (berücksichtigt gemerkten Stand und Pausen)
 export const remainingMs = (r) => (r && r.dur ? r.dur * 1000 - (r.offsetMs || 0) - elapsedMs(r) : 0);
@@ -263,6 +266,11 @@ export function stopTimer(opts) {
   if (!r || !r.start) return null;
   const ms = r.dur ? Math.min(elapsedMs(r), r.dur * 1000 - (r.offsetMs || 0)) : elapsedMs(r);
   const min = ms / 60000;
+  if (r.free) {
+    const pending = addPending(r, Date.now(), ms);
+    setSingleton("running", { start: null }, opts);
+    return { min, free: true, pending };
+  }
   const entry = min >= 0.25 ? bookRun(r, Date.now(), min) : null;
   // Stand am To-Do merken, damit der Countdown später dort weiterläuft
   if (r.dur && r.todoId && byId("todos", r.todoId)) {
@@ -277,6 +285,11 @@ export function finishCountdown() {
   const r = store.state.running;
   const end = countdownEnd();
   if (!end || Date.now() < end) return null;
+  if (r.free) {
+    const pending = addPending(r, end, r.dur * 1000 - (r.offsetMs || 0));
+    setSingleton("running", { start: null });
+    return { ...r, end, free: true, pending };
+  }
   const entry = bookRun(r, end, (r.dur * 1000 - (r.offsetMs || 0)) / 60000);
   if (r.todoId && byId("todos", r.todoId)) patch("todos", r.todoId, { progressMs: 0 }, { silent: true });
   setSingleton("running", { start: null });
@@ -286,6 +299,36 @@ export const countdownEnd = () => {
   const r = store.state.running;
   return r && r.start && r.dur && !r.pausedAt ? r.start + (r.pausedMs || 0) + r.dur * 1000 - (r.offsetMs || 0) : null; // pausiert: kein Ende
 };
+/* ── Freier Timer: abgelaufene Zeit, die noch zugeordnet werden muss ──
+   Liegt nur auf dem Gerät, auf dem der Timer endete (bis „woran gearbeitet“ eingetragen ist). */
+const PENDING = "projektsystem_free_pending";
+export function pendingFree() {
+  try { const l = JSON.parse(localStorage.getItem(PENDING) || "[]"); return Array.isArray(l) ? l : []; } catch (e) { return []; }
+}
+function savePending(list) {
+  try { localStorage.setItem(PENDING, JSON.stringify(list)); } catch (e) { /* voll/gesperrt */ }
+}
+function addPending(r, end, ms) {
+  const min = (r.carryMin || 0) + ms / 60000;
+  if (min < 0.25) return null;
+  const start = r.carryStart || r.start;
+  const p = { id: "run_" + r.start, start, end, min, date: dateKey(new Date(start)) };
+  savePending([...pendingFree().filter((x) => x.id !== p.id), p]);
+  return p;
+}
+export function resolvePending(id, opts) {
+  savePending(pendingFree().filter((x) => x.id !== id));
+  if (!opts || !opts.silent) emit("local");
+}
+export function restorePending(p) {
+  savePending([...pendingFree().filter((x) => x.id !== p.id), p]);
+  emit("local");
+}
+// Zeit buchen – Eintrags-ID hängt am Lauf, so entsteht auch bei doppeltem Speichern nur ein Eintrag
+export function bookPending(p, { vorhabenId, todoId = null, min, note = "" }) {
+  return upsert("timeEntries", { id: p.id, vorhabenId, todoId, start: p.start, end: p.end, min, date: p.date || todayKey(), note }, { silent: true });
+}
+
 export function addEntry({ vorhabenId, todoId = null, date, min, note = "" }) {
   if (!vorhabenId || !(min > 0)) return null;
   return upsert("timeEntries", { id: uid(), vorhabenId, todoId, date: date || todayKey(), min, note, manual: true });

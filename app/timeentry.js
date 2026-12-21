@@ -7,7 +7,7 @@ import { store, live, byId, patch, upsert, removeItem, addEntry, sortTodos, togg
 import { cancelAlarm } from "./alarm.js";
 import { ui } from "./nav.js";
 
-function durationInputs(preset) {
+export function durationInputs(preset) {
   const hh = h("input", { type: "number", class: "num-in", min: "0", max: "24", value: String(Math.floor(preset / 60)), "aria-label": "Stunden", inputmode: "numeric" });
   const mm = h("input", { type: "number", class: "num-in", min: "0", max: "59", value: String(preset % 60), "aria-label": "Minuten", inputmode: "numeric" });
   const chips = h("div", { class: "row-wrap" },
@@ -30,7 +30,7 @@ export function openTimeEntry(preVid) {
   const tSel = h("select", { class: "sel", "aria-label": "To-Do" });
   const fillTodos = () => {
     tSel.replaceChildren(h("option", { value: "" }, "– ohne To-Do –"),
-      sortTodos(live("todos").filter((t) => t.vorhabenId === vSel.value)).map((t) => h("option", { value: t.id }, (t.done ? "✓ " : "") + t.title)));
+      ...sortTodos(live("todos").filter((t) => t.vorhabenId === vSel.value)).map((t) => h("option", { value: t.id }, (t.done ? "✓ " : "") + t.title)));
   };
   vSel.addEventListener("change", fillTodos);
   fillTodos();

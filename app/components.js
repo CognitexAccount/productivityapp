@@ -47,8 +47,8 @@ export function isRunning(todoId, vorhabenId) {
 
 // Timer starten: mit dur (Sekunden) als Countdown inkl. eingeplantem Signalton,
 // ohne dur als offene Stoppuhr.
-export function startTimerUI({ vorhabenId, todoId = null, dur = null }) {
-  startTimer({ vorhabenId, todoId, dur });
+export function startTimerUI({ vorhabenId, todoId = null, dur = null, ...extra }) {
+  startTimer({ vorhabenId, todoId, dur, ...extra });
   if (dur) {
     ensureAudio();
     unlockAudio();
@@ -56,7 +56,7 @@ export function startTimerUI({ vorhabenId, todoId = null, dur = null }) {
     askNotify();
     const r = store.state.running;
     const perm = notifyState();
-    toast((r.offsetMs ? "Weiter bei „noch " + runClock(r) + "“" : "Countdown läuft – " + Math.round(dur / 60) + " Min") +
+    toast((r.offsetMs ? "Weiter bei „noch " + runClock(r) + "“" : (r.free ? "Timer läuft – " : "Countdown läuft – ") + Math.round(dur / 60) + " Min") +
       (perm === "denied" ? " · Benachrichtigungen sind blockiert (Einstellungen → Benachrichtigungen & Ton)" : ""));
   } else {
     cancelAlarm();
@@ -65,10 +65,18 @@ export function startTimerUI({ vorhabenId, todoId = null, dur = null }) {
 }
 // „Stopp“: Zeit buchen und – läuft der Timer an einem To-Do – die Aufgabe als erledigt abhaken.
 // (Wer eine Aufgabe nur unterbrechen will: Pause und einfach die nächste starten.)
+let freeDone = null; // wird von main.js gesetzt: „Woran hast du gearbeitet?“
+export const setFreeDoneHandler = (fn) => { freeDone = fn; };
+
 export function stopTimerUI() {
   cancelAlarm();
   const todoId = (store.state.running || {}).todoId;
   const r = stopTimer();
+  if (r && r.free) {
+    if (r.pending && freeDone) freeDone(r.pending.id, { title: "Gestoppt – woran hast du gearbeitet?" });
+    else toast("Gestoppt");
+    return;
+  }
   const booked = r && r.entry ? fmtHM(r.min) + " h gebucht" : "";
   const t = todoId ? byId("todos", todoId) : null;
   if (t && !t.done) {

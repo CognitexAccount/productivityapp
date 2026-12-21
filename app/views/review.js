@@ -6,6 +6,7 @@ import { todayKey, weekStartKey, addDays, fmtShort, fmtDate, fmtHM, fmtH, isoWee
 import { live, byId, isActive, minutesOf, minutesRange, lastActivity, sortTodos, removeItem } from "../state.js";
 import { downloadCsv } from "../export.js";
 import { openTimeEntry } from "../timeentry.js";
+import { quickTimerButton } from "../quicktimer.js";
 import { ui, rerender } from "../nav.js";
 import { todoRow, vorhabenLink, section } from "../components.js";
 
@@ -46,6 +47,7 @@ export function reviewView() {
       h("button", { class: "btn ghost small", "aria-label": "Nächste Woche", onclick: () => { ui.reviewOffset++; rerender(); } }, "›"),
       ui.reviewOffset ? h("button", { class: "btn ghost small", onclick: () => { ui.reviewOffset = 0; rerender(); } }, "Diese Woche") : null,
       h("div", { class: "spacer" }),
+      quickTimerButton(),
       h("button", { class: "btn small", onclick: () => openTimeEntry() }, icon("clock"), "Zeit nachtragen"),
       h("button", { class: "btn small", title: "Zeiteinträge dieser Woche als CSV (Excel)", onclick: () => downloadCsv(from, to) }, icon("file"), "CSV")),
     h("div", { class: "stats" },
